@@ -1,9 +1,11 @@
-# tknzn4Irish / CríochScore
+# Tokenization for Irish: MoirfEolas and CríochScore
 
 CríochScore measures how well a subword tokenizer's splits respect Irish
 morpheme boundaries: urú (initial mutation), prefixes and suffixes. It is
 scored against **MoirfEolas**, a reference table of Irish words and their
 morphological boundaries.
+
+v1 work was presented at The Second Tokenization Workshop at COLM 2026 and the accompanying paper can be found [here](https://arxiv.org/abs/2609.15528).
 
 This repository contains
 
@@ -24,7 +26,7 @@ Contents: [1 Install](#1-install) · [2 Score a tokenizer](#2-calculate-críochs
 ## 1. Install
 
 ```bash
-git clone https://github.com/janeadkinspgr/tknzn4Irish.git
+git clone https://github.com/janeadkins01/tknzn4Irish.git
 cd tknzn4Irish
 pip install -e ".[dev]"
 python -m pytest tests -q
@@ -181,7 +183,7 @@ changed 82% of those labelled wrong.
 
 ## 5. How the finite-state analyser was used
 
-Elaine's finite-state analyser (the tool the published MoirfEolas also used)
+The finite-state analyser (the tool the published MoirfEolas also used)
 was run over the word list. `irish_analyser_output.txt` is its output: one line per
 reading, `word<TAB>lemma+tags`, a blank line between words (125,948 distinct forms).
 `scripts/parse_analyser.py` turns it into tables:
@@ -301,4 +303,4 @@ data/
 ## Credits and licence
 
 MoirfEolas, CríochScore and the finite-state analyser are described in the
-accompanying paper. [Add citation and licence here.]
+accompanying [paper](https://arxiv.org/abs/2609.15528).
