@@ -34,7 +34,19 @@ SPECIAL_PREFIXES: dict[str, list[str]] = {
            "á", "Á", "é", "É", "í", "Í", "ó", "Ó", "ú", "Ú"],
     "D'": ["fh", "Fh", "FH", "a", "A", "e", "E", "i", "I", "o", "O", "u", "U",
            "á", "Á", "é", "É", "í", "Í", "ó", "Ó", "ú", "Ú"],
+    # Elided clitics (mo -> m', ba -> b'), same environment as d'.
+    "m'": ["fh", "Fh", "FH", "a", "A", "e", "E", "i", "I", "o", "O", "u", "U",
+           "á", "Á", "é", "É", "í", "Í", "ó", "Ó", "ú", "Ú"],
+    "M'": ["fh", "Fh", "FH", "a", "A", "e", "E", "i", "I", "o", "O", "u", "U",
+           "á", "Á", "é", "É", "í", "Í", "ó", "Ó", "ú", "Ú"],
+    "b'": ["fh", "Fh", "FH", "a", "A", "e", "E", "i", "I", "o", "O", "u", "U",
+           "á", "Á", "é", "É", "í", "Í", "ó", "Ó", "ú", "Ú"],
+    "B'": ["fh", "Fh", "FH", "a", "A", "e", "E", "i", "I", "o", "O", "u", "U",
+           "á", "Á", "é", "É", "í", "Í", "ó", "Ó", "ú", "Ú"],
 }
+
+# Clitics that may stand directly before a lenited f (fh).
+FH_CLITICS = ("d'", "D'", "m'", "M'", "b'", "B'")
 
 
 def load_prefixes(path: str | Path) -> list[str]:
@@ -79,8 +91,9 @@ def _find_candidates(
 
         for sp_prefix_key, sp_following_list in special_prefixes.items():
             if word.startswith(sp_prefix_key):
-                if sp_prefix_key == "d'" and word.startswith("d'fh"):
-                    prefixed.append((word, "d'", "*"))
+                if sp_prefix_key in FH_CLITICS and \
+                        word[len(sp_prefix_key):len(sp_prefix_key) + 2].lower() == "fh":
+                    prefixed.append((word, sp_prefix_key, "*"))
                     break
                 idx_after_prefix = len(sp_prefix_key)
                 if len(word) > idx_after_prefix:
@@ -241,4 +254,99 @@ def build_combined_affix(
     actual_suffix, cleaned_prefixes = _resolve_actual_affixes(candidates, pref_candidates)
     combined = _combine_affixes(actual_suffix, cleaned_prefixes)
     combined = _apply_special_prefixes(combined, special_prefixes)
+    return combined
+
+
+# --------------------------------------------------------------------------
+# Bare urú (a word whose only morphology is an urú, e.g. nGaeilge, bhfuil)
+# --------------------------------------------------------------------------
+# The original MoirfEolas build never records these: an urú was only kept if
+# the rest of the word began with a listed prefix, and the final urú pass only
+# revisited words that already had a prefix or suffix. The functions below
+# find them directly, in three tiers:
+#   explicit   keys ending in '-' or "'" (n-, h-, t-, d')  -> accepted
+#   cluster    mb gc nd ng bhf bp dt                      -> accepted
+#   ambiguous  h / t before a vowel                       -> accepted only after
+#              a capital (hÉirinn, tAthair) or, given counts, when the root is
+#              a known word more frequent than the whole word (not t+each).
+AMBIGUOUS_URU = ("h", "t")
+
+
+# Words whose h-prothesis is vouched for from outside the corpus (the analyser's +hPref tag). Set by
+# the build for its duration with set_known_prothesis(); empty otherwise.
+_KNOWN_PROTHESIS: frozenset = frozenset()
+
+
+def set_known_prothesis(words) -> None:
+    global _KNOWN_PROTHESIS
+    _KNOWN_PROTHESIS = frozenset(w.lower() for w in words)
+
+
+def confirm_uru(
+    word: str,
+    key: str,
+    counts: dict[str, int] | None = None,
+    special_prefixes: dict[str, list[str]] | None = None,
+    min_ambiguous_root_length: int = 3,
+) -> bool:
+    special_prefixes = special_prefixes or SPECIAL_PREFIXES
+    allowed = special_prefixes[key]
+    rest = word[len(key):]
+    width = max(len(a) for a in allowed)
+    if len(rest) < 2 or not any(rest[:width].lower().startswith(a.lower()) for a in allowed):
+        return False
+    if key.endswith(("-", "'")) or key not in AMBIGUOUS_URU:
+        return True
+    if len(rest) < min_ambiguous_root_length:
+        return False
+    if key == "h" and word.lower() in _KNOWN_PROTHESIS:
+        return True
+    if key == "t" and rest[:1].lower() == "s":
+        return True        # no native Irish word starts with ts (an tsochaí, an tseolaí)
+    if rest[0].isupper() and word[:len(key)].islower():
+        return True
+    if counts:
+        bare = max(counts.get(rest, 0), counts.get(rest.lower(), 0))
+        full = max(counts.get(word, 0), counts.get(word.lower(), 0))
+        if key == "h":
+            # h-prothesis (na heagraíochta): the bare word must exist, but need not be the commoner
+            # form. Calibrated on the analyser's +hPref labels (calibrate_prothesis.py): bare >= 1 and
+            # bare >= a quarter of the prefixed count keeps 87% of real h-prothesis and rejects 94%
+            # of words whose h belongs to the word (hormónach); the old "bare > full" kept 78%.
+            return bare > full or (bare >= 1 and bare * 4 >= full)
+        # unhyphenated t + vowel is nearly always an ordinary word (teacht), t-prothesis is written
+        # t-athair: keep the strict rule
+        return bare > full
+    return False
+
+
+def detect_uru(
+    word: str,
+    counts: dict[str, int] | None = None,
+    special_prefixes: dict[str, list[str]] | None = None,
+    min_ambiguous_root_length: int = 3,
+) -> str:
+    """The urú at the start of ``word`` ('' if none), longest key first."""
+    special_prefixes = special_prefixes or SPECIAL_PREFIXES
+    for key in sorted(special_prefixes, key=len, reverse=True):
+        if word.startswith(key) and confirm_uru(word, key, counts, special_prefixes,
+                                                min_ambiguous_root_length):
+            return key
+    return ""
+
+
+def add_bare_uru(
+    combined: dict[str, tuple],
+    tokens: list[str],
+    counts: dict[str, int] | None = None,
+    special_prefixes: dict[str, list[str]] | None = None,
+) -> dict[str, tuple]:
+    """Add ``(uru, '', '')`` for every word not already in ``combined`` that
+    has a bare urú. Existing rows are left untouched."""
+    for word in dict.fromkeys(tokens):
+        if word in combined:
+            continue
+        uru = detect_uru(word, counts, special_prefixes)
+        if uru:
+            combined[word] = (uru, "", "")
     return combined

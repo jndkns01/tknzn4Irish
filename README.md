@@ -1,228 +1,304 @@
-# CríochScore and MoirfEolas
+# tknzn4Irish / CríochScore
 
 CríochScore measures how well a subword tokenizer's splits respect Irish
-morpheme boundaries — urú (initial mutation), prefixes, and suffixes. It's
-a two-stage pipeline, and the two stages are independent:
+morpheme boundaries: urú (initial mutation), prefixes and suffixes. It is
+scored against **MoirfEolas**, a reference table of Irish words and their
+morphological boundaries.
 
-1. **MoirfEolas creation** *(optional)* — build a reference table of
-   `word, urú, prefix, suffix` from a corpus of your own.
-2. **CríochScore calculation** — score any trained tokenizer against a
-   MoirfEolas table, either the one shipped in this repo or one you built
-   yourself in step 1.
+This repository contains
 
-## Install
+- the **CríochScore** scorer (`criochscore score`);
+- the **MoirfEolas builder** (`criochscore build-moirfeolas`) and the published
+  MoirfEolas table (`data/MoirfEolas/MoirfEolas.csv`);
+- **MoirfEolas v2**, a rebuilt table with corpus-checked affixes and an
+  analyser-based English/foreign filter (`data/MoirfEolas/releases/MoirfEolas_v2.0.csv`);
+- the scripts used to produce and check v2 (`scripts/`).
+
+Contents: [1 Install](#1-install) · [2 Score a tokenizer](#2-calculate-críochscore) ·
+[3 Build MoirfEolas](#3-build-your-own-moirfeolas) · [4 v2 vs published](#4-how-v2-differs-from-the-published-moirfeolas) ·
+[5 The analyser](#5-how-the-finite-state-analyser-was-used) · [6 Reproducing v2](#6-reproducing-v2-step-by-step) ·
+[7 Columns](#7-column-reference) · [8 Limitations](#8-known-limitations) · [9 Layout](#9-repository-layout)
+
+---
+
+## 1. Install
 
 ```bash
-git clone <this-repo>
+git clone https://github.com/janeadkinspgr/tknzn4Irish.git
 cd tknzn4Irish
-pip install -e .
-# or, if you want Stage 1's optional English-word filtering:
-pip install -e ".[english-filter]"
+pip install -e ".[dev]"
+python -m pytest tests -q
 ```
 
-This installs the `criochscore` command.
+This installs the `criochscore` command. Optional extras:
+`pip install -e ".[english-filter]"` (fastText English filter, used only by
+`--filter-english`) and `pip install -e ".[huggingface]"` (to score models from
+the Hugging Face Hub).
 
-## Stage 1 (optional): build your own MoirfEolas
+## 2. Calculate CríochScore
 
-Skip this entirely if you're happy scoring against the MoirfEolas shipped
-in `data/MoirfEolas/MoirfEolas.csv`.
+```bash
+criochscore score \
+    --moirfeolas data/MoirfEolas/releases/MoirfEolas_v2.0.csv \
+    --tokenizer path/to/your_tokenizer.model \
+    --model-type sentencepiece \
+    --special-token "▁" \
+    --output-dir results/
+```
+
+- `--moirfeolas` is any MoirfEolas CSV: the published
+  `data/MoirfEolas/MoirfEolas.csv`, v2 (above), or one you built.
+  **Scores against different tables are not comparable.** To compare with the
+  paper, use the published file.
+- Only the columns `word, urú, prefix, suffix` are read; extra columns are ignored.
+- In v2 a lenited prefix is stored in its surface form (`chomh`, `phríomh`, not
+  `comh`, `príomh`), because that is what the word contains.
+- `--model-type` is `sentencepiece`, `byte-level`, `standard` (other
+  `tokenizers` models) or `huggingface`. For `byte-level` use
+  `--special-token "Ġ"`, for WordPiece `--special-token "##"`; pass
+  `--no-special-token` if there is none. Omit them and the CLI asks.
+- `--exclude-single-token` leaves out words the tokenizer keeps whole (they
+  cannot show boundary behaviour). Output files get an `_excl-single-token`
+  suffix.
+- `--absorption` also writes an absorption summary (see `criochscore absorption --help`).
+- Results (in `--output-dir`, default `results/`, not committed):
+  `<name>_morphological_summary.json` (per-word boundary classification) and
+  `<name>_criochscore.txt` (overall score and per-category breakdown).
+
+A Hub model:
+
+```bash
+criochscore score \
+    --tokenizer DCU-NLP/bert-base-irish-cased-v1 \
+    --model-type huggingface --special-token "##" \
+    --output-dir results/
+```
+
+## 3. Build your own MoirfEolas
+
+**Minimal** (the original method; any one-word-per-line corpus):
 
 ```bash
 criochscore build-moirfeolas \
-    --corpus my_corpus.txt \
+    --corpus my_words.txt \
     --output my_moirfeolas.csv
 ```
 
-- `--corpus` must be a **one-word-per-line** text file.
-- `--prefixes` / `--suffixes` default to
-  `data/MoirfEolas/Affixes/final_prefixes.txt` / `final_suffixes.txt` in
-  this repo — pass your own paths to override.
-- `--filter-english` runs each word through a fastText language-ID model
-  first and drops anything identified as English rather than Irish
-  (requires `pip install -e ".[english-filter]"`).
-
-## Stage 2: calculate CríochScore
+**With the v2 refinements** (what `MoirfEolas_v2.0.csv` was built with):
 
 ```bash
-criochscore score \
-    --moirfeolas data/MoirfEolas/MoirfEolas.csv \
-    --tokenizer path/to/your_tokenizer.json \
-    --model-type byte-level \
-    --special-token "Ġ" \
-    --output-dir results/
+criochscore build-moirfeolas \
+    --corpus data/ga_words_per_line.txt \
+    --protected-suffixes data/MoirfEolas/Affixes/protected_suffixes.txt \
+    --exclude-words data/MoirfEolas/analyser/tables/exclude_all.csv \
+    --lexical-words data/MoirfEolas/Affixes/lexical_words.txt \
+    --prothesis-words data/MoirfEolas/analyser/tables/prothesis_gold.csv \
+                      data/MoirfEolas/annotations/prothesis_words_manual.txt \
+    --min-stem 3 \
+    --output data/MoirfEolas/MoirfEolas_v2.csv
 ```
 
-- `--moirfeolas` defaults to `data/MoirfEolas/MoirfEolas.csv` (the one
-  shipped with this repo). Point it at your own CSV from Stage 1 instead
-  if you built one.
-- `--tokenizer` is a `.json` file (for `--model-type byte-level`, loaded
-  via the `tokenizers` library) or a `.model` file (for
-  `--model-type sentencepiece`, loaded via `sentencepiece`).
-- `--model-type` and the special-token flag are **required** — if you
-  omit either, the CLI will interactively prompt you for them rather
-  than guessing:
+| Flag | Meaning |
+|---|---|
+| `--corpus` | one word per line (see the two corpus files below) |
+| `--prefixes`, `--suffixes` | affix lists; default `data/MoirfEolas/Affixes/final_prefixes.txt`, `final_suffixes.txt` |
+| `--exclude-words` | words to remove before building (English, foreign, junk); CSV with an `English Words` column, or one word per line |
+| `--lexical-words` | roots and words that are single morphemes (see below) |
+| `--prothesis-words` | words known to carry real h-/t-prothesis, so the urú is kept |
+| `--protected-suffixes` | suffixes that are always allowed (`aigh`, `aithe`, `each`, `eacht`, `eadh`, `far`, `íonn`, `ófar`) |
+| `--min-stem N` | shortest stem allowed once a suffix is removed (default 3) |
+| `--lexical-count N` | a word seen at least this often with no attested stem is treated as a whole word (default 5) |
+| `--keep-noise` | do not drop digit/underscore/glued tokens |
+| `--legacy-suffixes`, `--legacy-no-bare-uru` | behave like the original builder |
+| `--filter-english` | fastText language-ID filter (not used for v2) |
 
-  ```
-  Is your tokenizer sentencepiece or byte-level? [sentencepiece/byte-level]:
-  Does your tokenizer use a special token (e.g. '##', '▁', 'Ġ')? [y/n]:
-  Enter the special token:
-  ```
+`lexical_words.txt`, one entry per line:
 
-  Pass `--model-type` and either `--special-token "<token>"` or
-  `--no-special-token` explicitly to skip the prompts (useful for
-  scripting).
-- `--exclude-single-token` skips scoring for any word the tokenizer splits
-  into just one token (it can't exhibit boundary-splitting behaviour, so
-  including it can dilute the score). Output filenames get an
-  `_excl-single-token` suffix in this mode, so a normal run and an
-  excluded run can both live in the same `--output-dir` without
-  overwriting each other.
-- Results are written to `--output-dir` (default: `results/` in your
-  **current working directory**, not inside the repo — it's gitignored).
-  Two files are written per run:
-  - `<tokenizer_name>_morphological_summary.json` — per-word boundary
-    classifications.
-  - `<tokenizer_name>_criochscore.txt` — the aggregate CríochScore and
-    per-category breakdown.
+| Line | Matches | Removed | Kept |
+|---|---|---|---|
+| `foghlaim` | anywhere in the word | prefix | urú, suffix |
+| `=comhair` | that exact word only | prefix, suffix | urú |
 
-## Absorption analysis (urú, prefix, suffix)
+Use `=` for a word that is a single morpheme (`comhair`, `dúshlán`). Each spelling
+(`dúshlán`, `dhúshlán`) needs its own line.
 
-Absorption measures how often a tokenizer swallows a morpheme into a larger
-token instead of keeping it as its own piece:
+**Corpus files**
 
-- **Urú absorbed** — % of words with an urú whose first token is not exactly
-  the urú. **Urú mapping** is the subset where the first token is exactly the
-  urú plus the letter that follows it.
-- **Prefix / suffix fully absorbed** — the affix sits inside a longer token.
-  **Split absorbed** — the affix is spread over several tokens that each carry
-  part of it. Both are percentages of all evaluated words that have that
-  affix, and only words the CríochScore marked "tokenized incorrectly" can be
-  absorbed.
+| File | What it is |
+|---|---|
+| `data/ga_words_per_line.txt` | one word per line; the input to MoirfEolas v2 (supersedes `data/GA/all_ga_input.txt`) |
+| `data/GA/all_ga_input.txt` | the word list used for the published (v1) MoirfEolas; kept so v1 can be reproduced |
+| `data/ga_running_clean.txt` | clean running text, used to train tokenizers |
 
-Run it as part of scoring:
+## 4. How v2 differs from the published MoirfEolas
+
+The published table is `data/MoirfEolas/MoirfEolas.csv` (`word, urú, prefix,
+suffix`). v2 keeps the same four columns and changes how they are filled.
+
+### 4.1 What changed
+
+| Area | Published | v2 |
+|---|---|---|
+| **Corpus** | `all_ga_input.txt` | `ga_words_per_line.txt` |
+| **Which words** | corpus words after the English filter used for the paper | corpus words minus an exclusion list (about 33,000 words) built from the Finite-State analyser's `+Foreign` tag, plus guessed words with letters Irish does not use (`j k q v w x y z`) or spellings it does not use (`ee oo pp uu`, `'s`, `-ists`, no vowels), plus a hand-confirmed English list and hand-labelled junk |
+| **Noise** | – | tokens with digits, underscores, glued or camelCase words and repeats are dropped; dates (`109ú`, `1800í`) are kept |
+| **Suffixes** | longest listed suffix that matches | a suffix is accepted only if the remaining stem is at least 3 letters (`--min-stem`) **and** is attested in the corpus (alone or with another suffix). A frequent word with no attested stem is treated as whole (`seomra`, not `seom+ra`). `protected_suffixes.txt` are always allowed. The one-letter suffixes `r` and `t` are dropped. `eamar` and `eadar` were added; `m'` and `b'` clitics were added |
+| **Prefixes** | any listed prefix | a prefix must really start the word; `a`, `ro`, `do`, `dia`, `réa` are rejected (wrong 13 times out of 13 when annotated) unless a hyphen follows; a prefix may not overlap the suffix or eat the root (`ceann+as+aithe` keeps `ceann` in the root); the remainder after a prefix must not begin `cht-`; if the remainder is itself a frequent word of 5+ letters the prefix is kept and the spurious suffix is dropped (`féin+mheas`, `páirt+diúscartha`) |
+| **Prefixes in surface form** | – | stored in surface form (`chomh`, `bhun`) only when the whole remaining root occurs in the corpus (`chomhaontaigh`: `aontaigh`) |
+| **Urú** | any match | confirmed against the corpus: `h-` prothesis needs the bare form to occur (`bare >= 1` and `bare × 4 >= full`) or the word on the analyser's `+hPref` list or the hand-confirmed list; `ts-` is always accepted; unhyphenated `t-`+vowel needs `bare > full`; a prefix found only on text after a rejected urú is dropped |
+| **Lexical words** | – | `lexical_words.txt` (section 3) |
+
+### 4.2 How much changed
+
+Run steps 4 and 5 of section 6 for the exact totals of your build
+(`compare_moirfeolas.py` writes `summary.md`). For the words that are in both
+tables, the last comparison found:
+
+| Change in the shared words (22,843 words in both; 16,798 unchanged) | count |
+|---|---|
+| suffix changed | 2,448 |
+| suffix dropped | 1,439 |
+| suffix added | 3 |
+| prefix dropped | 2,013 |
+| prefix added | 523 |
+| prefix changed | 17 |
+| urú added / dropped | 32 / 27 |
+
+Why words are only in the published file (`scripts/explain_diff.py`): about 75% are not in the
+v2 corpus at all (digit tokens such as `106ú`, and words from the older
+corpus); 11% were removed because a refinement rule left nothing on the row
+(for example one-letter prefixes and unattested suffixes); 9% differ only in
+capitalisation; 3% had a suffix that is no longer on the suffix list (`r`, `t`).
+About 1% (148 words, for example `Contae`, `German`, `Lipéad`) had a single
+suffix that the v2 rules do not confirm; the ones sampled were judged correctly
+absent (they are not words with morphology).
+
+Spot checks of random samples, reviewed by hand: 36 of 40 prefixes added by v2 were judged
+correct, and in a sample of about 140 dropped prefixes only about 10 were real compounds
+that should have kept one (those rules were then fixed). A suffix regression test
+against hand-labelled suffix rows kept 84% of the rows labelled correct and
+changed 82% of those labelled wrong.
+
+## 5. How the finite-state analyser was used
+
+Elaine's finite-state analyser (the tool the published MoirfEolas also used)
+was run over the word list. `irish_analyser_output.txt` is its output: one line per
+reading, `word<TAB>lemma+tags`, a blank line between words (125,948 distinct forms).
+`scripts/parse_analyser.py` turns it into tables:
+
+- **The exclusion list.** Words whose every reading is `+Foreign` are removed
+  (14,922 words), as are words the analyser only *guessed* at (`+Guess`) when
+  they contain letters Irish does not use (`j k q v w x y z`; 14,396 words) or
+  spellings it does not use (`ee oo pp uu`, `'s`, `-ists`, no vowels). Words with
+  a fada are never judged by the spelling rule. A hand-confirmed English list and
+  hand-labelled junk are added in `exclude_all.csv`.
+- **Eclipsis.** `+Ecl` readings (13,617 words) are used to check the urú column
+  (`scripts/apply_analyser_eclipsis.py`). An urú is confirmed when the word spells an
+  eclipsed onset (`bhf mb gc nd ng bp dt`) and has a non-foreign `+Ecl` reading.
+  Vowel eclipsis (`n-`) and clitics cannot be checked this way.
+- **h-prothesis.** `+hPref` readings give 946 words with real h-prothesis
+  (`na heagraíochta`), which keep their `h` urú (`prothesis_gold.csv`).
+
+Hand labels are in `data/MoirfEolas/annotations/`: h-prothesis words
+(`prothesis_words_manual.txt`), suffix rows (`suffix_labels.csv`) and dropped urús.
+
+## 6. Reproducing v2 step by step
+
+Everything except the analyser output is in the repository.
+`data/MoirfEolas/analyser/irish_analyser_output.txt` (296 MB) is too large for
+GitHub and is not committed: run the finite-state analyser over
+`data/ga_words_per_line.txt` and save its output there (format in section 5).
+Steps 1 and 3 need it; the committed tables under `data/MoirfEolas/analyser/tables/`
+and `exclude_all.csv` let you do step 2 without it.
 
 ```bash
-criochscore score \
-    --tokenizer path/to/your_tokenizer.json \
-    --model-type standard \
-    --no-special-token \
-    --exclude-single-token \
-    --absorption \
-    --output-dir results/
+# 1  analyser tables: exclude_words.csv (the exclusion list), eclipsis_gold.csv and the
+#    h-prothesis words. exclude_all.csv (committed) is
+#    exclude_words.csv plus the hand-confirmed English words and hand-labelled junk.
+python scripts/parse_analyser.py \
+    --analyser data/MoirfEolas/analyser/irish_analyser_output.txt \
+    --corpus data/ga_words_per_line.txt \
+    --output-dir data/MoirfEolas/analyser/tables/
+
+# 2  build (section 3, "With the v2 refinements")
+
+# 3  check the urú column against the analyser's +Ecl / +hPref readings
+python scripts/apply_analyser_eclipsis.py \
+    --old data/MoirfEolas/MoirfEolas.csv \
+    --new data/MoirfEolas/MoirfEolas_v2.csv \
+    --eclipsis-gold data/MoirfEolas/analyser/tables/eclipsis_gold.csv \
+    --analyser data/MoirfEolas/analyser/irish_analyser_output.txt \
+    --exclude-words data/MoirfEolas/analyser/tables/exclude_all.csv \
+    --output-dir data/MoirfEolas/analyser/eclipsis_check/
+
+# 4  compare with the published file
+python scripts/compare_moirfeolas.py \
+    --old data/MoirfEolas/MoirfEolas.csv \
+    --new data/MoirfEolas/MoirfEolas_v2.csv \
+    --exclude-words data/MoirfEolas/analyser/tables/exclude_all.csv \
+    --output-dir data/MoirfEolas/compare_v2_analyser_vs_published/
+
+# 5  explain every difference
+python scripts/explain_diff.py \
+    --only-in-old data/MoirfEolas/compare_v2_analyser_vs_published/only_in_old.csv \
+    --only-in-new data/MoirfEolas/compare_v2_analyser_vs_published/only_in_new.csv \
+    --corpus data/ga_words_per_line.txt \
+    --suffixes data/MoirfEolas/Affixes/final_suffixes.txt \
+    --protected-suffixes data/MoirfEolas/Affixes/protected_suffixes.txt \
+    --exclude-words data/MoirfEolas/analyser/tables/exclude_all.csv \
+    --min-stem 3 \
+    --output-dir data/MoirfEolas/compare_v2_analyser_vs_published/explain/
 ```
 
-or afterwards, from the summary files `score` already wrote (no tokenizer
-needed, so nothing is re-downloaded):
+The released table is `MoirfEolas_v2.csv`, frozen as
+`data/MoirfEolas/releases/MoirfEolas_v2.0.csv` together with the
+`exclude_all` and `lexical_words` files it was built with.
 
-```bash
-criochscore absorption \
-    --summary results/bbpe_8k_morphological_summary.json \
-              results/bbpe_16k_morphological_summary.json \
-    --moirfeolas data/MoirfEolas/MoirfEolas.csv \
-    --output-dir results/
-```
+Other scripts in `scripts/` (each has usage in its header or `--help`):
+`debug_word.py` (trace one word through each build step), `calibrate_prothesis.py`
+(how the h-prothesis rule was chosen), `label_dropped_uru.py` (labelling sheet for
+dropped urús), `suffix_regression.py` (suffix rows against hand labels).
 
-One summary writes `<name>_absorption.csv`; several write a combined
-`absorption_results.csv` with one row per tokenizer. Use the same MoirfEolas
-the summaries were scored against. Percentages are of words actually
-evaluated (so `--exclude-single-token` runs are handled correctly), and the
-CSV includes the word counts used as denominators.
+## 7. Column reference
 
-## Absorption analysis
+| Column | Values |
+|---|---|
+| `word` | the surface form, as in the corpus |
+| `urú` | the eclipsis or prothesis letters at the start of the word: `m g n bh b d` (for `mb gc nd/ng bhf bp dt`), `n-`, `h`, `h-`, `t`, `t-`, and clitics `d'`, `m'`, `b'` |
+| `prefix` | the prefix, in the surface form of the word (`chomh`, not `comh`, in `chomhaontaigh`) |
+| `suffix` | the suffix |
 
-Absorption measures how often a tokenizer swallows a morpheme into a
-larger token instead of leaving it as its own piece:
+## 8. Known limitations
 
-- **Urú absorbed** — % of words with an urú/eclipsis whose first token is not exactly
-  the urú. **Urú mapping** is the subset where the first token is exactly the
-  urú/eclipsis plus the letter that follows it.
-- **Prefix / suffix fully absorbed** — the affix sits inside a longer token i.e. merged/absorbed into subsequent/previous token.
-- **Prefix / suffix split absorbed** — the affix is spread over several tokens i.e. part of the affix is absorbed/merged into subsequent/previous token.
+- Eclipsis of vowels (`n-`) and clitics cannot be checked against the analyser.
+- A real compound can lose its prefix when the remainder is shorter than 5 letters or rare
+  (`comhréir`, `aontíos`); a few lexicalised words keep a wrong prefix and are fixed one by one
+  in `lexical_words.txt`.
+- `im` and two-letter stems (`léim`, `Téim`) are limited by `--min-stem 3`.
+- Scores on v2 are not comparable with scores on the published table.
 
-Prefix/suffix absorption is only measured for words whose affix was
-"tokenized incorrectly" in the CríochScore, and is reported as a percentage of
-all evaluated words that have that affix. Denominators are the words actually
-evaluated (so `--exclude-single-token` runs stay correct).
-
-Run it alongside scoring:
-
-```bash
-criochscore score --tokenizer my_tokenizer.json --model-type standard \
-    --no-special-token --absorption --output-dir results/
-```
-
-or afterwards, from saved results, with no tokenizer needed (several
-`--summary` files give one combined CSV, e.g. for 8k/16k/32k/64k):
-
-```bash
-criochscore absorption \
-    --summary results/tok_8k_morphological_summary.json results/tok_16k_morphological_summary.json \
-    --moirfeolas data/MoirfEolas/MoirfEolas.csv \
-    --output-dir results/
-```
-
-Pass the same `--moirfeolas` you scored against. Output is
-`<tokenizer>_absorption.csv` (or `absorption_results.csv` for several
-summaries), including the word counts behind each percentage.
-
-## Data layout
+## 9. Repository layout
 
 ```
-data/MoirfEolas/
-├── Affixes/
-│   ├── final_prefixes.txt   # one prefix per line
-│   └── final_suffixes.txt   # one suffix per line
-└── MoirfEolas.csv           # word, urú, prefix, suffix
+src/criochscore/      builder, scorer, analyser parsing and refinement rules
+scripts/              build checks, analyser tables and comparison tools
+tests/                pytest suite
+data/
+├── GA/all_ga_input.txt            word list used for the published MoirfEolas
+├── ga_words_per_line.txt          word list used for v2
+├── ga_running_clean.txt           running text for training tokenizers
+└── MoirfEolas/
+    ├── MoirfEolas.csv             published table
+    ├── MoirfEolas_legacy.csv      legacy build, kept as a comparison baseline
+    ├── releases/                  frozen v2.0 table and the files it was built with
+    ├── Affixes/                   prefix, suffix, protected-suffix and lexical-word lists
+    ├── analyser/tables/           tables derived from the analyser output (exclusion list, gold tables)
+    ├── analyser/prothesis_calibration/
+    ├── annotations/               hand labels
+    └── confirmed_english.csv      hand-confirmed English words
 ```
 
-`data/MoirfEolas/Affixes/*.txt` and `MoirfEolas.csv` ship as placeholders
-in this scaffold — replace them with your real wordlists / dataset.
+## Credits and licence
 
-## Development
-
-```bash
-pip install -e ".[dev]"
-pytest
-```
-
-## Notes on tokenizer types
-
-Four `--model-type` values are supported:
-
-- `sentencepiece` — loaded via `sentencepiece.SentencePieceProcessor`,
-  encoded with `encode_as_pieces`.
-- `byte-level` — loaded via `tokenizers.Tokenizer.from_file`, with GPT-2
-  style byte tokens decoded back to readable text before scoring.
-- `standard` — loaded via `tokenizers.Tokenizer.from_file` like
-  `byte-level`, but for anything else (WordPiece, plain BPE, Unigram, ...)
-  — tokens are used as-is, no byte decoding.
-- `huggingface` — loaded via `transformers.AutoTokenizer.from_pretrained`,
-  encoded with `.tokenize()`. Use this for a pretrained model straight
-  from the Hub, e.g.:
-
-  ```bash
-  pip install -e ".[huggingface]"
-
-  criochscore score \
-      --tokenizer DCU-NLP/bert-base-irish-cased-v1 \
-      --model-type huggingface \
-      --special-token "##" \
-      --output-dir results/
-  ```
-
-  For `huggingface`, `--tokenizer` is a Hub model id or a local directory
-  (whatever you'd normally pass to `from_pretrained`) rather than a single
-  tokenizer file. `--do-lower-case` is passed straight through to
-  `from_pretrained` if you need it.
-
-Only `sentencepiece`, `byte-level`, and `huggingface` need to be
-explicitly declared; anything else defaults to `standard` (the CLI
-prompt offers it as `other` if you don't pass `--model-type`).
-
-The special-token question is independent of `--model-type` — a
-`standard` or `huggingface` WordPiece tokenizer, for example, would still
-be declared with `--special-token "##"`.
-
-
-**Note** 
-This work appears in the paper [MoirfEolas and CríochScore: Developing Resources for and the Evaluation of Tokenization Alignment with Irish Morphology](https://arxiv.org/abs/2609.05022) which was presented at The Second Tokenization Workshhop (TokShop) at COLM 2026. Since uploading to arXiv, some errors have been found in the MoirfEolas dataset and have subsequently been resolved. This means that if using the tokenizers hosted in this repo along with the MoirfEolas dataset hosted here, results are slightly different to those reported but nonetheless still gather the same findings discussed in the paper.
+MoirfEolas, CríochScore and the finite-state analyser are described in the
+accompanying paper. [Add citation and licence here.]

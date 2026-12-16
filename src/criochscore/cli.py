@@ -84,6 +84,15 @@ def cmd_build_moirfeolas(args: argparse.Namespace) -> None:
         suffixes_path=args.suffixes,
         output_path=args.output,
         filter_english=args.filter_english,
+        include_bare_uru=not args.legacy_no_bare_uru,
+        refine=not args.legacy_suffixes,
+        drop_noise=not args.keep_noise,
+        protected_suffixes_path=args.protected_suffixes,
+        exclude_words_path=args.exclude_words,
+        lexical_words_path=args.lexical_words,
+        prothesis_words_path=args.prothesis_words,
+        min_stem=args.min_stem,
+        lexical_count=args.lexical_count,
     )
 
 
@@ -188,6 +197,36 @@ def build_parser() -> argparse.ArgumentParser:
                           help=f"Suffix wordlist (default: {DEFAULT_SUFFIXES}).")
     p_build.add_argument("--filter-english", action="store_true",
                           help="Filter out words fastText identifies as English.")
+    p_build.add_argument("--legacy-no-bare-uru", action="store_true",
+                          help="Reproduce the original build, which never recorded words whose only "
+                               "morphology is an urú (nGaeilge, bhfuil). Default: they are included.")
+    p_build.add_argument("--legacy-suffixes", action="store_true",
+                          help="Skip the corpus-aware clean-up (longest suffix always wins, no minimum "
+                               "stem, no prefix deny-list). Default: suffixes are checked against the corpus.")
+    p_build.add_argument("--exclude-words", default=None,
+                          help="Words to remove before building (e.g. your confirmed English list; "
+                               "CSV with an 'English Words' column, or one word per line).")
+    p_build.add_argument("--lexical-words", default=None,
+                          help="File of word roots (one per line, e.g. foghlaim) that are single words "
+                               "although they look like prefix + root. Matching words keep "
+                               "their urú and suffix but get no prefix. A line =word matches that "
+                               "exact word only and also drops its suffix.")
+    p_build.add_argument("--prothesis-words", nargs="+", default=None,
+                          help="One or more files (prothesis_gold.csv from parse_analyser.py, plus your own "
+                               "prothesis_words_manual.txt). Their h-prothesis urú is kept even if the "
+                               "bare word is absent from the corpus.")
+    p_build.add_argument("--protected-suffixes", default=None,
+                          help="File of suffixes (one per line) your annotations showed to be reliable "
+                               "(aigh, aithe, eacht...). They keep longest-match and are never dropped "
+                               "as part of a whole word.")
+    p_build.add_argument("--keep-noise", action="store_true",
+                          help="Keep tokens with digits, underscores, glued capitals etc. "
+                               "(default: they are dropped before building).")
+    p_build.add_argument("--min-stem", type=int, default=3,
+                          help="Shortest stem a suffix may leave (default 3).")
+    p_build.add_argument("--lexical-count", type=int, default=5,
+                          help="A word seen at least this often whose stem never occurs is left whole "
+                               "(seomra, not seom+ra). Default 5.")
     p_build.add_argument("--output", required=True, help="Path to write the resulting MoirfEolas CSV.")
     p_build.set_defaults(func=cmd_build_moirfeolas)
 

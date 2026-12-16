@@ -1,0 +1,34 @@
+# macOS / Python / tooling
+.DS_Store
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# hand-made backups
+*_backup*.csv
+
+# too big for GitHub (limit is 100 MB); regenerate with the finite-state analyser (see README)
+data/MoirfEolas/analyser/irish_analyser_output.txt
+
+# generated checks and comparisons (rebuilt by the scripts)
+diff_*/
+suffix_checks/
+suffix_regression/
+data/MoirfEolas/compare_*/
+data/MoirfEolas/regression_v2/
+data/MoirfEolas/analyser/eclipsis_check/
+
+# intermediate build (the frozen copy is data/MoirfEolas/releases/)
+data/MoirfEolas/MoirfEolas_v2.csv
+
+# experiment outputs (large, regenerable)
+results/
+src/criochscore/results/
+
+# not part of this repo
+*morfessor*
+*estor*
+/clean.py
+src/criochscore/archive/
