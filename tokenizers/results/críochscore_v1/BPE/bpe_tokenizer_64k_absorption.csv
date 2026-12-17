@@ -1,2 +1,2 @@
 tokenizer,uru_absorbed_%,uru_mapping_%,suffix_fully_absorbed_%,suffix_split_absorbed_%,prefix_fully_absorbed_%,prefix_split_absorbed_%,n_words_evaluated,n_uru,n_prefix,n_suffix
-bpe_tokenizer_64k,94.07180385288967,11.07705779334501,83.44,2.03,61.68,2.97,67920,11420,16582,62535
+bpe_tokenizer_64k,100.0,2.3503077783995523,91.66,0.87,81.49,0.9,35517,5361,9923,34402

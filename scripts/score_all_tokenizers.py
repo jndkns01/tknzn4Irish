@@ -5,6 +5,7 @@ Usage (from the repository root):
     python scripts/score_all_tokenizers.py --exclude-single-token
     python scripts/score_all_tokenizers.py --absorption         # also absorption CSVs
     python scripts/score_all_tokenizers.py --absorption --exclude-single-token
+    python scripts/score_all_tokenizers.py --versions v1        # only MoirfEolas v1
     python scripts/score_all_tokenizers.py --merge-absorption   # add to existing summaries
     python scripts/score_all_tokenizers.py --merge-absorption --exclude-single-token
 
@@ -51,7 +52,7 @@ FAMILIES = {
 
 # version label -> MoirfEolas table
 VERSIONS = {
-    "v1": "data/MoirfEolas/MoirfEolas_legacy.csv",
+    "v1": "data/MoirfEolas/MoirfEolas.csv",
     "v2": "data/MoirfEolas/releases/MoirfEolas_v2.0.csv",
 }
 
@@ -132,6 +133,9 @@ def main():
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--trained", default="tokenizers/trained")
     ap.add_argument("--results", default="tokenizers/results")
+    ap.add_argument("--versions", nargs="+", choices=list(VERSIONS),
+                    default=list(VERSIONS),
+                    help="MoirfEolas versions to use (default: all, e.g. --versions v1)")
     ap.add_argument("--exclude-single-token", action="store_true",
                     help="skip words the tokenizer splits into a single token")
     ap.add_argument("--merge-absorption", action="store_true",
@@ -145,12 +149,13 @@ def main():
 
     if args.merge_absorption:
         missing = sum(merge_absorption(results / f"críochscore_{v}", args.exclude_single_token)
-                      for v in VERSIONS)
+                      for v in args.versions)
         if missing:
             sys.exit(f"{missing} row(s) had no absorption CSV")
         return
 
-    for version, table in VERSIONS.items():
+    for version in args.versions:
+        table = VERSIONS[version]
         if not Path(table).exists():
             sys.exit(f"MoirfEolas table not found: {table}")
         root = results / f"críochscore_{version}"

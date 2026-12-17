@@ -318,7 +318,7 @@ CríochScore results for the six tokenizer families in `tokenizers/trained/`, sc
 
 | Folder | Scored against |
 |---|---|
-| [`tokenizers/results/críochscore_v1/`](tokenizers/results/cr%C3%ADochscore_v1) | MoirfEolas v1 (`data/MoirfEolas/MoirfEolas_legacy.csv`) |
+| [`tokenizers/results/críochscore_v1/`](tokenizers/results/cr%C3%ADochscore_v1) | MoirfEolas v1 (`data/MoirfEolas/MoirfEolas.csv`) |
 | [`tokenizers/results/críochscore_v2/`](tokenizers/results/cr%C3%ADochscore_v2) | MoirfEolas v2 (`data/MoirfEolas/releases/MoirfEolas_v2.0.csv`) |
 
 Each folder has one summary table per kind of run, with a row per tokenizer, and a subfolder per family with the individual files.

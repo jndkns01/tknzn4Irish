@@ -1,2 +1,2 @@
 tokenizer,uru_absorbed_%,uru_mapping_%,suffix_fully_absorbed_%,suffix_split_absorbed_%,prefix_fully_absorbed_%,prefix_split_absorbed_%,n_words_evaluated,n_uru,n_prefix,n_suffix
-sentencepiece_bpe_8k,88.73905429071803,36.12959719789842,55.63,4.56,30.17,9.75,67920,11420,16582,62535
+sentencepiece_bpe_8k,90.99048684946838,35.44114903935833,61.4,3.88,36.92,7.71,35517,5361,9923,34402

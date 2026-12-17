@@ -1,2 +1,2 @@
 tokenizer,uru_absorbed_%,uru_mapping_%,suffix_fully_absorbed_%,suffix_split_absorbed_%,prefix_fully_absorbed_%,prefix_split_absorbed_%,n_words_evaluated,n_uru,n_prefix,n_suffix
-unigram_tokenizer_8k,48.87040280210157,4.886164623467601,32.22,22.75,31.32,6.07,67920,11420,16582,62535
+unigram_tokenizer_8k,46.931542622645026,3.2643163588882675,36.76,22.65,39.39,4.09,35517,5361,9923,34402
