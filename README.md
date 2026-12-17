@@ -26,7 +26,7 @@ Contents: [1 Install](#1-install) · [2 Score a tokenizer](#2-calculate-críochs
 ## 1. Install
 
 ```bash
-git clone https://github.com/janeadkins01/tknzn4Irish.git
+git clone https://github.com/jndkns01/tknzn4Irish.git
 cd tknzn4Irish
 pip install -e ".[dev]"
 python -m pytest tests -q
