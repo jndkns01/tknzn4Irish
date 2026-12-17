@@ -310,6 +310,8 @@ data/
 
 ## Filtering English and foreign words when you build your own
 
+**Why so many words are filtered.** MoirfEolas is built from ParaCrawl, which is web-crawled text. Web-crawled data is noisy: it contains text in other languages, names, typos and tokens that are not words at all, so a large share of the distinct words in the corpus are not Irish. Code-switching with English, which is common in Irish-language text, is another reason so many English words are in the corpus to begin with. Filtering is therefore a necessary step in building MoirfEolas and not a minor clean-up. For v2, 431,198 of the 2,836,750 tokens in the corpus were removed as noise (digits, underscores, glued words), and the exclusion list, which has 32,009 words, removed a further 99,304 tokens.
+
 `build-moirfeolas` can remove English and other non-Irish words from the corpus before building the table. There are two filters, and they catch different words, so using both gives the cleanest table.
 
 - `--exclude-words` removes the words in a file. `data/MoirfEolas/releases/exclude_all_v2.0.csv` is the list used for v2 (about 32,000 words), made from the analyser's `+Foreign` tag, letter and spelling rules, and manual additions. You can use it without the analyser.
