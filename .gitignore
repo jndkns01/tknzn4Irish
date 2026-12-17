@@ -30,5 +30,11 @@ src/criochscore/results/
 # not part of this repo
 *morfessor*
 *estor*
-/clean.py
 src/criochscore/archive/
+
+# ParaCrawl text (not redistributed; see README)
+/data/GA/
+/data/EN/
+/data/ga_words_per_line.txt
+/data/ga_running_clean.txt
+/data/irish_english_pairs.csv

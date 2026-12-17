@@ -304,3 +304,4 @@ data/
 
 MoirfEolas, CríochScore and the finite-state analyser are described in the
 accompanying [paper](https://arxiv.org/abs/2609.15528).
+Code is released under the [MIT licence](LICENSE). The MoirfEolas tables and annotations (`data/MoirfEolas/`) are released under [CC BY 4.0](LICENSE-DATA); please cite the paper at https://arxiv.org/abs/2609.15528. The text MoirfEolas was derived from is ParaCrawl v9; see "Corpus and data sources" above.
