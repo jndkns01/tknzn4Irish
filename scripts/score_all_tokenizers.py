@@ -1,7 +1,15 @@
 """Score every trained tokenizer with CríochScore, against MoirfEolas v1 and v2.
 
 Usage (from the repository root):
-    python scripts/score_all_tokenizers.py
+    python scripts/score_all_tokenizers.py                      # all words
+    python scripts/score_all_tokenizers.py --exclude-single-token
+    python scripts/score_all_tokenizers.py --absorption         # also absorption CSVs
+    python scripts/score_all_tokenizers.py --absorption --exclude-single-token
+
+--exclude-single-token skips words the tokenizer keeps as one token. The scorer
+adds "_excl-single-token" to those output filenames, so both kinds of run live
+side by side in the same folders; the summary is summary_excl-single-token.csv
+instead of summary.csv.
 
 Expects tokenizers in tokenizers/trained/<Family>/<file> and writes, for each
 MoirfEolas version, tokenizers/results/críochscore_<version>/<Family>/ (one
@@ -40,7 +48,8 @@ VERSIONS = {
 CATEGORIES = ["uru_only", "prefix_only", "suffix_only", "uru+prefix",
               "uru+suffix", "prefix+suffix", "all_affixes"]
 OVERALL_RE = re.compile(r"Overall CríochScore:\s*([\d.]+)%")
-CATEGORY_RE = re.compile(r"^\s+([a-z_+]+):\s*([\d.]+)%\s*$", re.M)
+CATEGORY_RES = {c: re.compile(r"^\s+" + re.escape(c) + r":\s*([\d.]+)%\s*$", re.M)
+                for c in CATEGORIES}
 
 
 def vocab_k(path: Path) -> int:
@@ -58,8 +67,10 @@ def parse_scores(stdout: str) -> dict:
     m = OVERALL_RE.search(stdout)
     if m:
         out["overall"] = float(m.group(1))
-    for name, value in CATEGORY_RE.findall(stdout):
-        out[name] = float(value)
+    for name, rx in CATEGORY_RES.items():
+        m = rx.search(stdout)          # first match only
+        if m:
+            out[name] = float(m.group(1))
     return out
 
 
@@ -68,6 +79,10 @@ def main():
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--trained", default="tokenizers/trained")
     ap.add_argument("--results", default="tokenizers/results")
+    ap.add_argument("--exclude-single-token", action="store_true",
+                    help="skip words the tokenizer splits into a single token")
+    ap.add_argument("--absorption", action="store_true",
+                    help="also write the absorption analysis CSV for each tokenizer")
     args = ap.parse_args()
 
     trained, results = Path(args.trained), Path(args.results)
@@ -89,6 +104,10 @@ def main():
                        "--model-type", model_type,
                        "--output-dir", str(root / family)]
                 cmd += ["--special-token", special] if special else ["--no-special-token"]
+                if args.exclude_single_token:
+                    cmd.append("--exclude-single-token")
+                if args.absorption:
+                    cmd.append("--absorption")
                 print(f"[{version}] {family}/{tok.name}")
                 proc = subprocess.run(cmd, capture_output=True, text=True)
                 scores = parse_scores(proc.stdout)
@@ -101,11 +120,12 @@ def main():
 
         root.mkdir(parents=True, exist_ok=True)
         fields = ["family", "vocab_k", "tokenizer", "overall"] + CATEGORIES
-        with open(root / "summary.csv", "w", encoding="utf-8", newline="") as f:
+        name = "summary_excl-single-token.csv" if args.exclude_single_token else "summary.csv"
+        with open(root / name, "w", encoding="utf-8", newline="") as f:
             w = csv.DictWriter(f, fieldnames=fields, extrasaction="ignore")
             w.writeheader()
             w.writerows(rows)
-        print(f"[{version}] wrote {root / 'summary.csv'} ({len(rows)} tokenizers)")
+        print(f"[{version}] wrote {root / name} ({len(rows)} tokenizers)")
 
     if failures:
         sys.exit(f"{failures} run(s) failed")
