@@ -301,6 +301,68 @@ data/
     └── confirmed_english.csv      hand-confirmed English words
 ```
 
+## Results
+
+CríochScore results for the six tokenizer families in `tokenizers/trained/`, scored against both versions of MoirfEolas. The scores come from `scripts/score_all_tokenizers.py`.
+
+| Family | Model type | Word-piece marker | Vocabulary sizes |
+|---|---|---|---|
+| `BPE` | `standard` | none | 8k, 16k, 32k, 64k |
+| `Byte-BPE` | `byte-level` | `Ġ` | 8k, 16k, 32k, 64k |
+| `SentencePieceBPE` | `sentencepiece` | `▁` | 8k, 16k, 32k, 64k |
+| `SentencePieceULM` | `sentencepiece` | `▁` | 8k, 16k, 32k, 43k |
+| `UnigramLM` | `standard` | none | 8k, 16k, 32k, 64k |
+| `WordPiece` | `standard` | `##` | 8k, 16k, 32k, 64k |
+
+### Where the results are
+
+| Folder | Scored against |
+|---|---|
+| [`tokenizers/results/críochscore_v1/`](tokenizers/results/cr%C3%ADochscore_v1) | MoirfEolas v1 (`data/MoirfEolas/MoirfEolas_legacy.csv`) |
+| [`tokenizers/results/críochscore_v2/`](tokenizers/results/cr%C3%ADochscore_v2) | MoirfEolas v2 (`data/MoirfEolas/releases/MoirfEolas_v2.0.csv`) |
+
+Each folder has one summary table per kind of run, with a row per tokenizer, and a subfolder per family with the individual files.
+
+| File | What it holds |
+|---|---|
+| `summary.csv` | All words. The overall CríochScore, the score broken down by which affixes a word has (`uru_only`, `prefix_only`, `suffix_only`, `uru+prefix`, `uru+suffix`, `prefix+suffix`, `all_affixes`), and the absorption columns. |
+| `summary_excl-single-token.csv` | The same, with words the tokenizer keeps as a single token left out. |
+| `<Family>/<tokenizer>_criochscore.txt` | The CríochScore output for one tokenizer. |
+| `<Family>/<tokenizer>_absorption.csv` | The absorption results for one tokenizer. |
+| `<Family>/<tokenizer>_excl-single-token_*` | The same two files for the run that leaves out single-token words. |
+
+**Excluding single-token words.** A word that a tokenizer keeps as one token has no boundaries to split, so it cannot show boundary-splitting behaviour. The `_excl-single-token` runs leave those words out. All denominators, including the absorption percentages, then count only the words actually evaluated, and `n_words_evaluated` in the summary shows how many that was.
+
+**Absorption.** Absorption measures how often a tokenizer swallows a morpheme into a larger token instead of leaving it as its own piece. The summary columns are:
+
+| Column | Meaning |
+|---|---|
+| `uru_absorbed_%` | % of words with an urú whose first token is not exactly the urú. |
+| `uru_mapping_%` | % of words with an urú whose first token is exactly the urú plus the letter that follows it (the mutation fused with the next letter, e.g. `bhf`). |
+| `suffix_fully_absorbed_%` | % of words with a suffix where the suffix was tokenized incorrectly and sits inside a longer token. |
+| `suffix_split_absorbed_%` | % of words with a suffix where it was tokenized incorrectly and is spread over several tokens that each carry part of it. |
+| `prefix_fully_absorbed_%`, `prefix_split_absorbed_%` | The same two measures for prefixes. |
+| `n_words_evaluated`, `n_uru`, `n_prefix`, `n_suffix` | The number of words evaluated and the number of those with an urú, a prefix and a suffix; these are the denominators. |
+
+The "fully absorbed" test checks every token and is not tied to the position of the affix, to stay comparable with the published numbers. See `src/criochscore/absorption.py` for the details.
+
+The per-word detail files (`*_morphological_summary.json`, about 12 MB each) are not included in the repository. They are written when you run the scorer.
+
+### Reproducing the results
+
+```bash
+python scripts/score_all_tokenizers.py --absorption
+python scripts/score_all_tokenizers.py --absorption --exclude-single-token
+```
+
+Add `--merge-absorption` to put absorption results from existing files into the summaries without scoring again. Each run scores all 24 tokenizers against both versions of MoirfEolas.
+
+The v1 results use the corrected v1 table in this repository, so they differ slightly from the numbers reported in the paper (see the note at the top of this README).
+
+## Citation
+
+If you use MoirfEolas or CríochScore, please cite the paper: [MoirfEolas and CríochScore: Developing Resources for and the Evaluation of Tokenization Alignment with Irish Morphology](https://arxiv.org/abs/2609.15528), presented at The Second Tokenization Workshop (TokShop) at COLM 2026.
+
 ## Credits and licence
 
 MoirfEolas, CríochScore and the finite-state analyser are described in the
