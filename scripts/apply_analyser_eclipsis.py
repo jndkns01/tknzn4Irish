@@ -1,7 +1,7 @@
 """Check MoirfEolas urú (eclipsis) against the analyser's confirmed eclipsis labels.
 
     python scripts/apply_analyser_eclipsis.py \
-        --old data/MoirfEolas/MoirfEolas.csv \
+        --old data/MoirfEolas/MoirfEolas_v1.csv \
         --new data/MoirfEolas/MoirfEolas_v2_analyser.csv \
         --eclipsis-gold data/MoirfEolas/analyser/tables/eclipsis_gold.csv \
         --analyser data/MoirfEolas/analyser/irish_analyser_output.txt \

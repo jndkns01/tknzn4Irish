@@ -7,9 +7,14 @@ fastText language-identification model. Only imported when
 from __future__ import annotations
 
 
-def find_english_words(tokens: list[str], k: int = 5) -> list[str]:
-    """Return the subset of ``tokens`` fastText identifies as English (and
-    not also plausibly Irish)."""
+def find_english_words(tokens: list[str], k: int = 5, progress_every: int = 50_000) -> list[str]:
+    """Return the distinct words in ``tokens`` that fastText identifies as English
+    (and not also plausibly Irish).
+
+    The model is run once per distinct word, not once per token: a word gets the
+    same prediction wherever it occurs, so the result is the same but far
+    faster on a corpus with many repeats.
+    """
     import fasttext
     from huggingface_hub import hf_hub_download
 
@@ -18,9 +23,12 @@ def find_english_words(tokens: list[str], k: int = 5) -> list[str]:
     )
     model = fasttext.load_model(model_path)
 
+    distinct = sorted(set(tokens))
     english_words = []
-    for word in tokens:
+    for i, word in enumerate(distinct, 1):
         labels = model.predict(word.lower(), k=k)[0]
         if "__label__eng_Latn" in labels and "__label__gle_Latn" not in labels:
             english_words.append(word)
+        if progress_every and i % progress_every == 0:
+            print(f"  fastText: checked {i} of {len(distinct)} distinct words", flush=True)
     return english_words

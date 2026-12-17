@@ -1,7 +1,7 @@
 """Compare two MoirfEolas CSVs: which words appear/disappear and which rows change.
 
     python scripts/compare_moirfeolas.py \
-        --old data/MoirfEolas/MoirfEolas.csv \
+        --old data/MoirfEolas/MoirfEolas_v1.csv \
         --new data/MoirfEolas/MoirfEolas_v2.csv \
         --output-dir moirfeolas_diff/
 

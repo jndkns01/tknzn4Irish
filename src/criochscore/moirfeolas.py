@@ -115,8 +115,8 @@ def build_moirfeolas(
     if filter_english:
         from .english_filter import find_english_words
 
-        english_words = find_english_words(tokens)
-        print(f"Removing {len(english_words)} words identified as English.")
+        english_words = set(find_english_words(tokens))
+        print(f"Removing {len(english_words)} distinct words identified as English.")
         tokens = [t for t in tokens if t not in english_words]
 
     if exclude_words_path:

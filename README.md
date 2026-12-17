@@ -12,7 +12,7 @@ This repository contains
 
 - the **CríochScore** scorer (`criochscore score`);
 - the **MoirfEolas builder** (`criochscore build-moirfeolas`) and the published
-  MoirfEolas table (`data/MoirfEolas/MoirfEolas.csv`);
+  MoirfEolas table (`data/MoirfEolas/MoirfEolas_v1.csv`);
 - **MoirfEolas v2**, a rebuilt table with corpus-checked affixes and an
   analyser-based English/foreign filter (`data/MoirfEolas/releases/MoirfEolas_v2.0.csv`);
 - the scripts used to produce and check v2 (`scripts/`).
@@ -50,7 +50,7 @@ criochscore score \
 ```
 
 - `--moirfeolas` is any MoirfEolas CSV: the published
-  `data/MoirfEolas/MoirfEolas.csv`, v2 (above), or one you built.
+  `data/MoirfEolas/MoirfEolas_v1.csv`, v2 (above), or one you built.
   **Scores against different tables are not comparable.** To compare with the
   paper, use the published file.
 - Only the columns `word, urú, prefix, suffix` are read; extra columns are ignored.
@@ -135,7 +135,7 @@ Use `=` for a word that is a single morpheme (`comhair`, `dúshlán`). Each spel
 
 ## 4. How v2 differs from the published MoirfEolas
 
-The published table is `data/MoirfEolas/MoirfEolas.csv` (`word, urú, prefix,
+The published table is `data/MoirfEolas/MoirfEolas_v1.csv` (`word, urú, prefix,
 suffix`). v2 keeps the same four columns and changes how they are filled.
 
 ### 4.1 What changed
@@ -227,7 +227,7 @@ python scripts/parse_analyser.py \
 
 # 3  check the urú column against the analyser's +Ecl / +hPref readings
 python scripts/apply_analyser_eclipsis.py \
-    --old data/MoirfEolas/MoirfEolas.csv \
+    --old data/MoirfEolas/MoirfEolas_v1.csv \
     --new data/MoirfEolas/MoirfEolas_v2.csv \
     --eclipsis-gold data/MoirfEolas/analyser/tables/eclipsis_gold.csv \
     --analyser data/MoirfEolas/analyser/irish_analyser_output.txt \
@@ -236,7 +236,7 @@ python scripts/apply_analyser_eclipsis.py \
 
 # 4  compare with the published file
 python scripts/compare_moirfeolas.py \
-    --old data/MoirfEolas/MoirfEolas.csv \
+    --old data/MoirfEolas/MoirfEolas_v1.csv \
     --new data/MoirfEolas/MoirfEolas_v2.csv \
     --exclude-words data/MoirfEolas/analyser/tables/exclude_all.csv \
     --output-dir data/MoirfEolas/compare_v2_analyser_vs_published/
@@ -291,7 +291,7 @@ data/
 ├── ga_words_per_line.txt          word list used for v2
 ├── ga_running_clean.txt           running text for training tokenizers
 └── MoirfEolas/
-    ├── MoirfEolas.csv             published table
+    ├── MoirfEolas_v1.csv             published table
     ├── releases/                  frozen v2.0 table and the files it was built with
     ├── Affixes/                   prefix, suffix, protected-suffix and lexical-word lists
     ├── analyser/tables/           tables derived from the analyser output (exclusion list, gold tables)
@@ -299,6 +299,50 @@ data/
     ├── annotations/               hand labels
     └── confirmed_english.csv      hand-confirmed English words
 ```
+
+## MoirfEolas files
+
+| File | What it is | Use it for |
+|---|---|---|
+| `data/MoirfEolas/releases/MoirfEolas_v2.0.csv` | The v2 release (58,079 words), built with the analyser-based exclusion list | **Recommended** for new work |
+| `data/MoirfEolas/MoirfEolas_v2_replicable.csv` | v2 built with the fastText English filter plus the exclusion list (55,155 words). It needs no analyser, only a ParaCrawl corpus you supply | Rebuilding or adapting MoirfEolas yourself |
+| `data/MoirfEolas/MoirfEolas_v1.csv` | The published v1 table (35,517 words), kept for the paper. Previously named `MoirfEolas.csv` | Reproducing the paper's results |
+
+## Filtering English and foreign words when you build your own
+
+`build-moirfeolas` can remove English and other non-Irish words from the corpus before building the table. There are two filters, and they catch different words, so using both gives the cleanest table.
+
+- `--exclude-words` removes the words in a file. `data/MoirfEolas/releases/exclude_all_v2.0.csv` is the list used for v2 (about 32,000 words), made from the analyser's `+Foreign` tag, letter and spelling rules, and manual additions. You can use it without the analyser.
+- `--filter-english` runs the fastText language-identification model once on each distinct word and removes the words it identifies as English and not Irish. Install it with `pip install -e ".[english-filter]"`. The first run downloads the model, which is about 1 GB.
+
+Use both:
+
+    python -m criochscore.cli build-moirfeolas \
+        --corpus data/ga_words_per_line.txt \
+        --filter-english \
+        --exclude-words data/MoirfEolas/releases/exclude_all_v2.0.csv \
+        --protected-suffixes data/MoirfEolas/Affixes/protected_suffixes.txt \
+        --lexical-words data/MoirfEolas/Affixes/lexical_words.txt \
+        --prothesis-words data/MoirfEolas/analyser/tables/prothesis_gold.csv \
+                          data/MoirfEolas/annotations/prothesis_words_manual.txt \
+        --min-stem 3 \
+        --output my_moirfeolas.csv
+
+`data/ga_words_per_line.txt` is not included in this repository; see "Corpus and data sources" below.
+
+On the ParaCrawl corpus, with the other v2 settings:
+
+| Filters | Words in the table |
+|---|---|
+| Exclusion list only | 58,079 |
+| fastText only | 57,568 |
+| Both | 55,155 |
+
+The exclusion list removed 2,413 words that fastText kept, and fastText removed 2,924 words that the list kept. In a sample of 40 of those 2,924, most were names or English and other foreign words (for example Catania, feline, nitrile), but fastText also removed a few Irish words (for example ridirí, olca, asal). It is useful as an additional filter, but it over-removes some Irish, so look at what it removes before relying on it. To see this, build once with `--filter-english` and once without, then compare the first columns of the two tables:
+
+    cut -d, -f1 without.csv | sort -u > a.txt
+    cut -d, -f1 with.csv | sort -u > b.txt
+    comm -23 a.txt b.txt | head -100
 
 ## Results
 
@@ -317,7 +361,7 @@ CríochScore results for the six tokenizer families in `tokenizers/trained/`, sc
 
 | Folder | Scored against |
 |---|---|
-| [`tokenizers/results/críochscore_v1/`](tokenizers/results/cr%C3%ADochscore_v1) | MoirfEolas v1 (`data/MoirfEolas/MoirfEolas.csv`) |
+| [`tokenizers/results/críochscore_v1/`](tokenizers/results/cr%C3%ADochscore_v1) | MoirfEolas v1 (`data/MoirfEolas/MoirfEolas_v1.csv`) |
 | [`tokenizers/results/críochscore_v2/`](tokenizers/results/cr%C3%ADochscore_v2) | MoirfEolas v2 (`data/MoirfEolas/releases/MoirfEolas_v2.0.csv`) |
 
 Each folder has one summary table per kind of run, with a row per tokenizer, and a subfolder per family with the individual files.

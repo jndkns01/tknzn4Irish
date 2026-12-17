@@ -52,7 +52,7 @@ FAMILIES = {
 
 # version label -> MoirfEolas table
 VERSIONS = {
-    "v1": "data/MoirfEolas/MoirfEolas.csv",
+    "v1": "data/MoirfEolas/MoirfEolas_v1.csv",
     "v2": "data/MoirfEolas/releases/MoirfEolas_v2.0.csv",
 }
 

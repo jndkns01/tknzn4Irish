@@ -2,7 +2,7 @@
 
     python scripts/suffix_regression.py \
         --labels data/MoirfEolas/annotations/suffix_labels.csv \
-        --moirfeolas data/MoirfEolas/MoirfEolas.csv \
+        --moirfeolas data/MoirfEolas/MoirfEolas_v1.csv \
         --suffixes data/MoirfEolas/Affixes/final_suffixes.txt \
         --corpus ga_words_per_line.txt \
         --output-dir suffix_regression/

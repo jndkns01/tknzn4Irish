@@ -1,7 +1,7 @@
 """Which suffixes in MoirfEolas look wrong?
 
     python scripts/suffix_checks.py \
-        --moirfeolas data/MoirfEolas/MoirfEolas.csv \
+        --moirfeolas data/MoirfEolas/MoirfEolas_v1.csv \
         --corpus all_ga_input_clean.txt \
         --suffixes data/MoirfEolas/Affixes/final_suffixes.txt \
         --output-dir suffix_checks/

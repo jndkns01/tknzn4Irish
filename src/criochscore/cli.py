@@ -17,7 +17,7 @@ import pandas as pd
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_PREFIXES = REPO_ROOT / "data" / "MoirfEolas" / "Affixes" / "final_prefixes.txt"
 DEFAULT_SUFFIXES = REPO_ROOT / "data" / "MoirfEolas" / "Affixes" / "final_suffixes.txt"
-DEFAULT_MOIRFEOLAS = REPO_ROOT / "data" / "MoirfEolas" / "MoirfEolas.csv"
+DEFAULT_MOIRFEOLAS = REPO_ROOT / "data" / "MoirfEolas" / "releases" / "MoirfEolas_v2.0.csv"
 
 
 def _prompt_yes_no(question: str) -> bool:
