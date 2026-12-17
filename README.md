@@ -5,7 +5,8 @@ morpheme boundaries: urú (initial mutation), prefixes and suffixes. It is
 scored against **MoirfEolas**, a reference table of Irish words and their
 morphological boundaries.
 
-v1 work was presented at The Second Tokenization Workshop at COLM 2026 and the accompanying paper can be found [here](https://arxiv.org/abs/2609.15528).
+> **Note**
+> This work appears in the paper [MoirfEolas and CríochScore: Developing Resources for and the Evaluation of Tokenization Alignment with Irish Morphology](https://arxiv.org/abs/2609.15528), which was presented at The Second Tokenization Workshop (TokShop) at COLM 2026. Since uploading to arXiv and presenting this work at TokShop, some errors have been found in the MoirfEolas dataset and have been resolved. If you use the tokenizers hosted in this repository with the MoirfEolas dataset hosted here, the results will be slightly different from those reported in the paper, but they support the same findings.
 
 This repository contains
 
