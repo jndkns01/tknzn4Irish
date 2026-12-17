@@ -41,3 +41,6 @@ src/criochscore/archive/
 
 # Per-word CríochScore detail (about 12 MB each); regenerate with scripts/score_all_tokenizers.py
 tokenizers/results/**/*_morphological_summary.json
+
+# Legacy build, not part of the release
+data/MoirfEolas/MoirfEolas_legacy.csv

@@ -292,7 +292,6 @@ data/
 ├── ga_running_clean.txt           running text for training tokenizers
 └── MoirfEolas/
     ├── MoirfEolas.csv             published table
-    ├── MoirfEolas_legacy.csv      legacy build, kept as a comparison baseline
     ├── releases/                  frozen v2.0 table and the files it was built with
     ├── Affixes/                   prefix, suffix, protected-suffix and lexical-word lists
     ├── analyser/tables/           tables derived from the analyser output (exclusion list, gold tables)
