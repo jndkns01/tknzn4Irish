@@ -1,0 +1,2 @@
+tokenizer,uru_absorbed_%,uru_mapping_%,suffix_fully_absorbed_%,suffix_split_absorbed_%,prefix_fully_absorbed_%,prefix_split_absorbed_%,n_words_evaluated,n_uru,n_prefix,n_suffix
+sentencepiece_unigram_16k_excl-single-token,84.48323635356054,19.950124688279303,34.33,24.8,37.85,5.28,63463,10827,15610,58430

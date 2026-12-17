@@ -24,7 +24,7 @@ data/MoirfEolas/analyser/eclipsis_check/
 data/MoirfEolas/MoirfEolas_v2.csv
 
 # experiment outputs (large, regenerable)
-results/
+/results/
 src/criochscore/results/
 
 # not part of this repo

@@ -1,0 +1,2 @@
+tokenizer,uru_absorbed_%,uru_mapping_%,suffix_fully_absorbed_%,suffix_split_absorbed_%,prefix_fully_absorbed_%,prefix_split_absorbed_%,n_words_evaluated,n_uru,n_prefix,n_suffix
+byte_level_bpe_tokenizer_8k,93.00581088219757,40.67617538298997,56.33,4.1,24.44,6.69,58079,9465,12794,52781

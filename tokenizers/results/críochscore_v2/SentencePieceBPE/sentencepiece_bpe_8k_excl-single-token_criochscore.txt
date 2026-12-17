@@ -1,0 +1,8 @@
+Overall CríochScore: 42.54%
+uru_only: 21.20% (based on 1868 valid values)
+prefix_only: 72.29% (based on 2597 valid values)
+suffix_only: 42.32% (based on 36034 valid values)
+uru+prefix: 17.39% (based on 585 valid values)
+uru+suffix: 30.62% (based on 5418 valid values)
+prefix+suffix: 52.29% (based on 7949 valid values)
+all_affixes: 21.80% (based on 1337 valid values)
