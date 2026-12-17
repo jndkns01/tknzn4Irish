@@ -5,6 +5,16 @@ Usage (from the repository root):
     python scripts/score_all_tokenizers.py --exclude-single-token
     python scripts/score_all_tokenizers.py --absorption         # also absorption CSVs
     python scripts/score_all_tokenizers.py --absorption --exclude-single-token
+    python scripts/score_all_tokenizers.py --merge-absorption   # add to existing summaries
+    python scripts/score_all_tokenizers.py --merge-absorption --exclude-single-token
+
+Each summary has one row per tokenizer with the CríochScore columns and, when
+the run used --absorption (or --merge-absorption), the absorption columns from
+that tokenizer's <name>_absorption.csv alongside them.
+
+--merge-absorption does not score anything: it reads the existing summary.csv /
+summary_excl-single-token.csv and adds the absorption columns from the
+absorption CSVs already on disk.
 
 --exclude-single-token skips words the tokenizer keeps as one token. The scorer
 adds "_excl-single-token" to those output filenames, so both kinds of run live
@@ -62,6 +72,49 @@ def tokenizer_files(folder: Path):
     return sorted(files, key=vocab_k)
 
 
+ABSORPTION_COLUMNS = [
+    "uru_absorbed_%", "uru_mapping_%",
+    "suffix_fully_absorbed_%", "suffix_split_absorbed_%",
+    "prefix_fully_absorbed_%", "prefix_split_absorbed_%",
+    "n_words_evaluated", "n_uru", "n_prefix", "n_suffix",
+]
+
+
+def read_absorption(folder: Path, tok_stem: str, excl: bool) -> dict:
+    """Read <stem>[_excl-single-token]_absorption.csv; {} if it is missing."""
+    name = tok_stem + ("_excl-single-token" if excl else "") + "_absorption.csv"
+    path = folder / name
+    if not path.exists():
+        return {}
+    with open(path, encoding="utf-8", newline="") as f:
+        row = next(csv.DictReader(f), None)
+    return {c: row[c] for c in ABSORPTION_COLUMNS if row and c in row}
+
+
+def merge_absorption(root: Path, excl: bool) -> int:
+    """Add absorption columns to an existing summary in ``root``."""
+    name = "summary_excl-single-token.csv" if excl else "summary.csv"
+    path = root / name
+    if not path.exists():
+        print(f"skip {path}: not found")
+        return 0
+    with open(path, encoding="utf-8", newline="") as f:
+        rows = list(csv.DictReader(f))
+    missing = 0
+    for r in rows:
+        extra = read_absorption(root / r["family"], Path(r["tokenizer"]).stem, excl)
+        if not extra:
+            missing += 1
+        r.update(extra)
+    fields = ["family", "vocab_k", "tokenizer", "overall"] + CATEGORIES + ABSORPTION_COLUMNS
+    with open(path, "w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=fields, extrasaction="ignore", restval="")
+        w.writeheader()
+        w.writerows(rows)
+    print(f"{path}: added absorption to {len(rows) - missing}/{len(rows)} rows")
+    return missing
+
+
 def parse_scores(stdout: str) -> dict:
     out = {}
     m = OVERALL_RE.search(stdout)
@@ -81,12 +134,21 @@ def main():
     ap.add_argument("--results", default="tokenizers/results")
     ap.add_argument("--exclude-single-token", action="store_true",
                     help="skip words the tokenizer splits into a single token")
+    ap.add_argument("--merge-absorption", action="store_true",
+                    help="do not score; add absorption columns to the existing summaries")
     ap.add_argument("--absorption", action="store_true",
                     help="also write the absorption analysis CSV for each tokenizer")
     args = ap.parse_args()
 
     trained, results = Path(args.trained), Path(args.results)
     failures = 0
+
+    if args.merge_absorption:
+        missing = sum(merge_absorption(results / f"críochscore_{v}", args.exclude_single_token)
+                      for v in VERSIONS)
+        if missing:
+            sys.exit(f"{missing} row(s) had no absorption CSV")
+        return
 
     for version, table in VERSIONS.items():
         if not Path(table).exists():
@@ -115,11 +177,17 @@ def main():
                     failures += 1
                     print(f"   FAILED:\n{proc.stdout[-500:]}\n{proc.stderr[-500:]}")
                     continue
-                rows.append({"family": family, "vocab_k": vocab_k(tok),
-                             "tokenizer": tok.name, **scores})
+                row = {"family": family, "vocab_k": vocab_k(tok),
+                       "tokenizer": tok.name, **scores}
+                if args.absorption:
+                    row.update(read_absorption(root / family, tok.stem,
+                                               args.exclude_single_token))
+                rows.append(row)
 
         root.mkdir(parents=True, exist_ok=True)
         fields = ["family", "vocab_k", "tokenizer", "overall"] + CATEGORIES
+        if args.absorption:
+            fields += ABSORPTION_COLUMNS
         name = "summary_excl-single-token.csv" if args.exclude_single_token else "summary.csv"
         with open(root / name, "w", encoding="utf-8", newline="") as f:
             w = csv.DictWriter(f, fieldnames=fields, extrasaction="ignore")
